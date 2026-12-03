@@ -3,7 +3,7 @@ package gitsplit
 import (
 	"fmt"
 	"github.com/jderusse/gitsplit/utils"
-	"github.com/libgit2/git2go"
+	git "github.com/libgit2/git2go/v34"
 	"github.com/pkg/errors"
 	log "github.com/sirupsen/logrus"
 	"path/filepath"

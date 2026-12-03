@@ -1,39 +1,48 @@
-FROM golang:alpine AS build
+FROM golang:1.23-alpine AS build
+
+ARG LIBGIT2_VERSION=1.5.2
 
 RUN apk add --no-cache \
-        git
-
-RUN go get -d github.com/libgit2/git2go
-RUN cd $GOPATH/src/github.com/libgit2/git2go \
- && git submodule update --init
-
-RUN apk add --no-cache \
-        make\
+        build-base \
         cmake \
-        g++ \
-        openssl-dev \
-        libssh2-dev
+        curl \
+        pkgconf \
+        python3
 
-RUN cd $GOPATH/src/github.com/libgit2/git2go \
- && make install-static
+# git2go v34 requires libgit2 1.5. Network operations go through the git CLI,
+# so libgit2 is built static without HTTPS/SSH support.
+RUN curl -fsSL https://github.com/libgit2/libgit2/archive/refs/tags/v${LIBGIT2_VERSION}.tar.gz | tar -xz -C /tmp \
+ && cmake -S /tmp/libgit2-${LIBGIT2_VERSION} -B /tmp/libgit2-build \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_INSTALL_PREFIX=/usr/local \
+        -DBUILD_SHARED_LIBS=OFF \
+        -DBUILD_TESTS=OFF \
+        -DBUILD_CLI=OFF \
+        -DUSE_HTTPS=OFF \
+        -DUSE_SSH=OFF \
+        -DUSE_BUNDLED_ZLIB=ON \
+        -DREGEX_BACKEND=builtin \
+ && cmake --build /tmp/libgit2-build -j"$(nproc)" \
+ && cmake --install /tmp/libgit2-build \
+ && rm -rf /tmp/libgit2-*
 
-COPY . /go/src/github.com/jderusse/gitsplit/
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
 
-RUN go get --tags "static" github.com/jderusse/gitsplit
-RUN go build --tags "static" -o gitsplit github.com/jderusse/gitsplit
+COPY . .
+RUN CGO_ENABLED=1 go build -tags static,system_libgit2 -ldflags '-s -w -extldflags "-static"' -o /gitsplit .
 
 # ==================================================
 
-FROM alpine
+FROM alpine:3.20
 
 RUN apk add --no-cache \
         git \
-        openssl \
         openssh-client \
-        ca-certificates \
-        libssh2-dev
+        ca-certificates
 
-COPY --from=build /go/gitsplit /bin/gitsplit
+COPY --from=build /gitsplit /bin/gitsplit
 
 WORKDIR /srv
 CMD ["gitsplit"]

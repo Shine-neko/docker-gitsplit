@@ -1,7 +1,7 @@
 package gitsplit
 
 import (
-	"github.com/libgit2/git2go"
+	git "github.com/libgit2/git2go/v34"
 	lite "github.com/splitsh/lite/splitter"
 	"strings"
 )
@@ -25,7 +25,7 @@ func formatLitePrefixes(prefixes []string) []*lite.Prefix {
 		if len(parts) > 1 {
 			to = parts[1]
 		}
-		litePrefixes = append(litePrefixes, &lite.Prefix{From: from, To: to})
+		litePrefixes = append(litePrefixes, lite.NewPrefix(from, to, nil))
 	}
 
 	return litePrefixes
