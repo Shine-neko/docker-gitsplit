@@ -40,7 +40,8 @@ FROM alpine:3.20
 RUN apk add --no-cache \
         git \
         openssh-client \
-        ca-certificates
+        ca-certificates \
+ && git config --system --add safe.directory '*'
 
 COPY --from=build /gitsplit /bin/gitsplit
 
